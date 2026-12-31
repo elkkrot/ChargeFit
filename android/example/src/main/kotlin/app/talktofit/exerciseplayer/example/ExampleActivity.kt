@@ -406,14 +406,21 @@ private fun Example(library: ExerciseLibrary) {
                 )
                 tab == 2 -> PlansScreen(
                     exercises = exercises,
+                    todayIds = days[LocalDate.now().toString()]?.exerciseIds ?: emptyList(),
                     onOpen = ::openExercise,
-                    onAddPlanToToday = { plan ->
+                    onTogglePlanToday = { plan, add ->
                         updateDay(LocalDate.now()) { entry ->
-                            var updated = entry.copy(status = DayStatus.DONE)
-                            for (id in plan.exerciseIds) {
-                                if (id !in updated.exerciseIds) updated = updated.withEntry(LogEntry(id))
+                            if (add) {
+                                var updated = entry.copy(status = DayStatus.DONE)
+                                for (id in plan.exerciseIds) {
+                                    if (id !in updated.exerciseIds) updated = updated.withEntry(LogEntry(id))
+                                }
+                                updated
+                            } else {
+                                var updated = entry
+                                for (id in plan.exerciseIds) updated = updated.without(id)
+                                if (updated.entries.isEmpty()) updated.copy(status = null) else updated
                             }
-                            updated
                         }
                     },
                 )

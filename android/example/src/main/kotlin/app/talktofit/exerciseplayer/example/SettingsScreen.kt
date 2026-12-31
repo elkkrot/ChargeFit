@@ -357,7 +357,7 @@ fun SettingsScreen(
 
         item {
             SettingsCard("About") {
-                Text("ChargeFit v1.4", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text("ChargeFit v1.5", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Text(
                     "680 exercises in 3D, fully offline. Built from the open-source " +
                         "talktofit-3d-exercises project (MIT). Health scores are approximations, " +

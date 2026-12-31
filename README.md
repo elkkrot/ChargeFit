@@ -6,13 +6,13 @@ tracking, and health sync from a Health Connect sync (any watch/app).
 
 ![ChargeFit](https://img.shields.io/badge/Android-12%2B-3DDC84) ![Offline](https://img.shields.io/badge/works-offline-blue)
 
-New in v1.4: profile with photo, generic Health Connect (steps, sleep, pulse,
+New in v1.5: plan select/deselect for today. v1.4: profile with photo, generic Health Connect (steps, sleep, pulse,
 weight, height, body fat), monthly body measurements with reminder, manual steps,
 and manual + auto local backup to Downloads/ChargeFit.
 
 ## Download
 
-**[⬇ Download ChargeFit APK (v1.4, ~320 MB)](https://github.com/elkkrot/ChargeFit/releases/latest/download/ChargeFit.v1.4.APK)**
+**[⬇ Download ChargeFit APK (v1.5, ~320 MB)](https://github.com/elkkrot/ChargeFit/releases/latest/download/ChargeFit.v1.5.APK)**
 
 Android 12 or newer. Download on Wi-Fi, allow installs from your browser/files app,
 then open the APK. Fully offline after install. All versions:

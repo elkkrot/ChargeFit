@@ -1,6 +1,7 @@
 package app.talktofit.exerciseplayer.example
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -103,12 +104,12 @@ val Plans = listOf(
 @Composable
 fun PlansScreen(
     exercises: List<Exercise>,
+    todayIds: List<String>,
     onOpen: (Exercise) -> Unit,
-    onAddPlanToToday: (Plan) -> Unit,
+    onTogglePlanToday: (Plan, Boolean) -> Unit,
 ) {
     val byId = remember(exercises) { exercises.associateBy { it.id } }
     var openPlan by remember { mutableStateOf<Plan?>(null) }
-    var addedPlan by remember { mutableStateOf<String?>(null) }
     val plan = openPlan
 
     LazyColumn(
@@ -135,6 +136,7 @@ fun PlansScreen(
         }
         if (plan == null) {
             items(Plans, key = { it.name }) { item ->
+                val inToday = item.exerciseIds.all { it in todayIds }
                 Column(
                     Modifier.fillMaxWidth().card().pressable { openPlan = item }
                         .padding(horizontal = 18.dp, vertical = 16.dp),
@@ -146,7 +148,11 @@ fun PlansScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(item.name, color = Ink, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                        Text("${item.exerciseIds.size} exercises", color = Brand, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "${item.exerciseIds.size} exercises" + if (inToday) " · ✓ today" else "",
+                            color = if (inToday) Good else Brand,
+                            fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                        )
                     }
                     Text(item.focus, color = Quiet, fontSize = 13.sp)
                 }
@@ -163,17 +169,23 @@ fun PlansScreen(
                     Modifier.padding(bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
+                    val inTodayCount = plan.exerciseIds.count { it in todayIds }
+                    val allInToday = inTodayCount == plan.exerciseIds.size
                     Pill(
-                        if (addedPlan == plan.name) "✓ Added to today" else "+ Add plan to today",
-                        addedPlan == plan.name,
+                        when {
+                            allInToday -> "✓ Added to today — tap to remove"
+                            inTodayCount > 0 -> "+ Add remaining ${plan.exerciseIds.size - inTodayCount} to today"
+                            else -> "+ Add plan to today"
+                        },
+                        allInToday,
                         Modifier.fillMaxWidth(),
                         color = Good,
                     ) {
-                        onAddPlanToToday(plan)
-                        addedPlan = plan.name
+                        onTogglePlanToday(plan, !allInToday)
                     }
                     Text(
-                        "Adds every exercise to today's calendar day and marks it green. " +
+                        "Select adds every exercise to today's calendar day and marks it green. " +
+                            "Tap again to deselect and remove them from today. " +
                             "Then open Calendar to log sets, reps and weight.",
                         color = Quiet, fontSize = 12.sp,
                     )
