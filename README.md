@@ -6,6 +6,14 @@ tracking, and health sync from a Whoop strap via the NOOP app and Health Connect
 
 ![ChargeFit](https://img.shields.io/badge/Android-12%2B-3DDC84) ![Offline](https://img.shields.io/badge/works-offline-blue)
 
+## Download
+
+**[⬇ Download ChargeFit APK (v1.3.1, ~319 MB)](https://github.com/elkkrot/ChargeFit/releases/latest/download/ChargeFit-v1.3.1.apk)**
+
+Android 12 or newer. Download on Wi-Fi, allow installs from your browser/files app,
+then open the APK. Fully offline after install. All versions:
+[Releases](https://github.com/elkkrot/ChargeFit/releases).
+
 ## Features
 
 - **680 exercises in 3D** — rotate the body, isolate muscles, compare common mistakes vs good form
