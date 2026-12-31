@@ -3,7 +3,9 @@ package app.talktofit.exerciseplayer.example
 import android.content.Context
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.records.BodyFatRecord
 import androidx.health.connect.client.records.ExerciseSessionRecord
+import androidx.health.connect.client.records.HeightRecord
 import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
 import androidx.health.connect.client.records.Vo2MaxRecord
@@ -23,7 +25,7 @@ import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import org.json.JSONObject
 
-/** One day of health data, as written by NOOP (Whoop) into Health Connect. */
+/** One day of health data read from Health Connect (any app or watch that writes there). */
 data class HealthDay(
     val date: String,
     val sleepMinutes: Long? = null,
@@ -40,6 +42,8 @@ data class HealthDay(
     val vo2Max: Double? = null,
     val calories: Double? = null,
     val wakeMinute: Int? = null,
+    val heightCm: Double? = null,
+    val bodyFat: Double? = null,
 ) {
     val sleepText: String?
         get() = sleepMinutes?.let { "${it / 60}h ${it % 60}m" }
@@ -57,6 +61,8 @@ val HealthPermissions: Set<String> = setOf(
     HealthPermission.getReadPermission(HeartRateRecord::class),
     HealthPermission.getReadPermission(Vo2MaxRecord::class),
     HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class),
+    HealthPermission.getReadPermission(HeightRecord::class),
+    HealthPermission.getReadPermission(BodyFatRecord::class),
 )
 
 fun healthConnectAvailable(context: Context): Boolean =
@@ -131,6 +137,12 @@ suspend fun syncHealthConnect(context: Context): Map<String, HealthDay> {
             it.copy(calories = (it.calories ?: 0.0) + record.energy.inKilocalories)
         }
     }
+    for (record in client.readRecords(ReadRecordsRequest(HeightRecord::class, range)).records) {
+        update(dateOf(record.time)) { it.copy(heightCm = record.height.inMeters * 100) }
+    }
+    for (record in client.readRecords(ReadRecordsRequest(BodyFatRecord::class, range)).records) {
+        update(dateOf(record.time)) { it.copy(bodyFat = record.percentage.value) }
+    }
     return byDate
 }
 
@@ -165,6 +177,8 @@ class HealthStore(context: Context) {
                             vo2Max = doubleOrNull("vo2Max"),
                             calories = doubleOrNull("calories"),
                             wakeMinute = if (d.has("wakeMinute")) d.optInt("wakeMinute") else null,
+                            heightCm = doubleOrNull("heightCm"),
+                            bodyFat = doubleOrNull("bodyFat"),
                         ),
                     )
                 }
@@ -192,6 +206,8 @@ class HealthStore(context: Context) {
             d.vo2Max?.let { o.put("vo2Max", it) }
             d.calories?.let { o.put("calories", it) }
             d.wakeMinute?.let { o.put("wakeMinute", it) }
+            d.heightCm?.let { o.put("heightCm", it) }
+            d.bodyFat?.let { o.put("bodyFat", it) }
             json.put(date, o)
         }
         prefs.edit()

@@ -199,3 +199,38 @@ fun scheduleBedtime(context: Context, minuteOfDay: Int) {
         AlarmManager.RTC_WAKEUP, at.timeInMillis, AlarmManager.INTERVAL_DAY, pending,
     )
 }
+
+/** Monthly nudge to tape-measure the body. */
+class MeasureReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        notify(
+            context, 4, "Measurement day",
+            "Tape-measure waist, biceps, chest and the rest, then save them in Progress.",
+        )
+        scheduleMeasureReminder(context, AppSettings(context).measureDay)
+    }
+}
+
+/** Schedule (or cancel, when day is 0) the monthly measurement reminder at 9 AM. */
+fun scheduleMeasureReminder(context: Context, dayOfMonth: Int) {
+    val alarms = context.getSystemService(AlarmManager::class.java)
+    val pending = PendingIntent.getBroadcast(
+        context, 30,
+        Intent(context, MeasureReceiver::class.java),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+    if (dayOfMonth <= 0) {
+        alarms.cancel(pending)
+        return
+    }
+    val now = java.time.LocalDateTime.now()
+    var next = now.withDayOfMonth(minOf(dayOfMonth, now.toLocalDate().lengthOfMonth()))
+        .withHour(9).withMinute(0).withSecond(0).withNano(0)
+    if (!next.isAfter(now)) {
+        val following = now.plusMonths(1)
+        next = following.withDayOfMonth(minOf(dayOfMonth, following.toLocalDate().lengthOfMonth()))
+            .withHour(9).withMinute(0).withSecond(0).withNano(0)
+    }
+    val at = next.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+    alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+}

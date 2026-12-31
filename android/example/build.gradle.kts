@@ -10,8 +10,8 @@ android {
         applicationId = "app.talktofit.exerciseplayer.example"
         minSdk = 31
         targetSdk = 36
-        versionCode = 5
-        versionName = "1.3.1"
+        versionCode = 6
+        versionName = "1.4"
     }
     buildFeatures { compose = true }
     // All exercises, about 300 MB. Your app only needs the ones it shows.

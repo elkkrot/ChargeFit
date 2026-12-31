@@ -3,8 +3,8 @@ package app.talktofit.exerciseplayer.example
 import kotlin.math.roundToInt
 
 /**
- * Our own Charge / Rest / Effort scores, computed from the raw numbers NOOP
- * writes to Health Connect. NOOP's own scores are not shared, so these are
+ * Our own Charge / Rest / Effort scores, computed from the raw numbers
+ * written to Health Connect. Watch/app scores are not shared, so these are
  * honest approximations against your own baselines, not medical readings.
  */
 data class DayScores(val charge: Int?, val rest: Int?, val effort: Int?)

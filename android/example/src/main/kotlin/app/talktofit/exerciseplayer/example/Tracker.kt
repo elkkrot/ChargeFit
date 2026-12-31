@@ -174,4 +174,42 @@ class AppSettings(context: Context) {
     var autoSyncHealth: Boolean
         get() = prefs.getBoolean("autoSyncHealth", true)
         set(value) = prefs.edit().putBoolean("autoSyncHealth", value).apply()
+
+    var profileName: String
+        get() = prefs.getString("profileName", "") ?: ""
+        set(value) = prefs.edit().putString("profileName", value).apply()
+
+    var age: Int
+        get() = prefs.getInt("age", 0)
+        set(value) = prefs.edit().putInt("age", value).apply()
+
+    var sex: String
+        get() = prefs.getString("sex", "") ?: ""
+        set(value) = prefs.edit().putString("sex", value).apply()
+
+    var heightCm: Double
+        get() = prefs.getFloat("heightCm", 0f).toDouble()
+        set(value) = prefs.edit().putFloat("heightCm", value.toFloat()).apply()
+
+    var stepsGoal: Int
+        get() = prefs.getInt("stepsGoal", 8000)
+        set(value) = prefs.edit().putInt("stepsGoal", value).apply()
+
+    /** Monthly measurement reminder day of month, 0 = off. */
+    var measureDay: Int
+        get() = prefs.getInt("measureDay", 0)
+        set(value) = prefs.edit().putInt("measureDay", value).apply()
+
+    var autoBackup: Boolean
+        get() = prefs.getBoolean("autoBackup", true)
+        set(value) = prefs.edit().putBoolean("autoBackup", value).apply()
+
+    /** Auto-backup every this many days. */
+    var autoBackupDays: Int
+        get() = prefs.getInt("autoBackupDays", 1)
+        set(value) = prefs.edit().putInt("autoBackupDays", value).apply()
+
+    var lastAutoBackup: String
+        get() = prefs.getString("lastAutoBackup", "") ?: ""
+        set(value) = prefs.edit().putString("lastAutoBackup", value).apply()
 }

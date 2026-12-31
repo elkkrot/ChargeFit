@@ -2,13 +2,17 @@
 
 **Train when your body is charged.** ChargeFit is an Android fitness app with 680 exercises
 animated in 3D on male and female bodies, a workout calendar, training plans, progress
-tracking, and health sync from a Whoop strap via the NOOP app and Health Connect.
+tracking, and health sync from a Health Connect sync (any watch/app).
 
 ![ChargeFit](https://img.shields.io/badge/Android-12%2B-3DDC84) ![Offline](https://img.shields.io/badge/works-offline-blue)
 
+New in v1.4: profile with photo, generic Health Connect (steps, sleep, pulse,
+weight, height, body fat), monthly body measurements with reminder, manual steps,
+and manual + auto local backup to Downloads/ChargeFit.
+
 ## Download
 
-**[⬇ Download ChargeFit APK (v1.3.1, ~319 MB)](https://github.com/elkkrot/ChargeFit/releases/latest/download/ChargeFit.v1.3.1.APK)**
+**[⬇ Download ChargeFit APK (v1.4, ~320 MB)](https://github.com/elkkrot/ChargeFit/releases/latest/download/ChargeFit.v1.4.APK)**
 
 Android 12 or newer. Download on Wi-Fi, allow installs from your browser/files app,
 then open the APK. Fully offline after install. All versions:
@@ -37,7 +41,7 @@ then open the APK. Fully offline after install. All versions:
    (including background access for the body-charged notification).
 
 Scores are approximations computed from raw Health Connect numbers, not medical readings,
-and not Whoop's or NOOP's own scores.
+and not Health Connect sync (any watch/app).
 
 ## Build
 

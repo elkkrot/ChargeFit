@@ -4,6 +4,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -22,10 +25,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import java.io.File
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -74,6 +81,23 @@ fun SettingsScreen(
     exportJson: () -> String,
     onImport: () -> Unit,
     onClearLog: () -> Unit,
+    profileName: String = "",
+    age: Int = 0,
+    sex: String = "",
+    heightCm: Double = 0.0,
+    stepsGoal: Int = 8000,
+    onProfile: (String, Int, String, Double, Int) -> Unit = { _, _, _, _, _ -> },
+    photoVersion: Int = 0,
+    onPickPhoto: () -> Unit = {},
+    measureDay: Int = 0,
+    onMeasureDay: (Int) -> Unit = {},
+    autoBackup: Boolean = true,
+    onAutoBackup: (Boolean) -> Unit = {},
+    autoBackupDays: Int = 1,
+    onAutoBackupDays: (Int) -> Unit = {},
+    onBackupNow: () -> Unit = {},
+    onRestoreLocal: () -> Unit = {},
+    backupMessage: String? = null,
 ) {
     val context = LocalContext.current
     var confirmClear by remember { mutableStateOf(false) }
@@ -82,6 +106,63 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item { ScreenTitle("Settings", "Make the app yours.") }
+
+        item {
+            SettingsCard("Profile") {
+                var nameInput by remember(profileName) { mutableStateOf(profileName) }
+                var ageInput by remember(age) { mutableStateOf(if (age > 0) "$age" else "") }
+                var heightInput by remember(heightCm) {
+                    mutableStateOf(if (heightCm > 0) trimNum(heightCm) else "")
+                }
+                var goalInput by remember(stepsGoal) { mutableStateOf("$stepsGoal") }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ProfileAvatar(context, photoVersion, 72)
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            profileName.ifBlank { "Your profile" },
+                            color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                        )
+                        Pill("Change photo", false) { onPickPhoto() }
+                    }
+                }
+                Text("Name", color = Quiet, fontSize = 12.sp)
+                BasicTextField(
+                    nameInput, { nameInput = it }, Modifier.fillMaxWidth(),
+                    textStyle = Body, singleLine = true, cursorBrush = SolidColor(Brand),
+                    decorationBox = { field ->
+                        Box(Modifier.card(PanelSoft).padding(horizontal = 14.dp, vertical = 11.dp)) {
+                            if (nameInput.isEmpty()) Text("Your name", color = Quiet, fontSize = 15.sp)
+                            field()
+                        }
+                    },
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    NumberField("Age", ageInput, Modifier.weight(1f)) { ageInput = it }
+                    NumberField("Height (cm)", heightInput, Modifier.weight(1f)) { heightInput = it }
+                }
+                Text("Sex", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (option in listOf("Male", "Female", "Other")) {
+                        Pill(option, sex == option) {
+                            onProfile(nameInput, ageInput.toIntOrNull() ?: 0, option,
+                                heightInput.toDoubleOrNull() ?: 0.0, goalInput.toIntOrNull() ?: 8000)
+                        }
+                    }
+                }
+                NumberField("Daily steps goal", goalInput) { goalInput = it }
+                Pill("Save profile", true, color = Good) {
+                    onProfile(nameInput, ageInput.toIntOrNull() ?: 0, sex,
+                        heightInput.toDoubleOrNull() ?: 0.0, goalInput.toIntOrNull() ?: 8000)
+                }
+                Text(
+                    "Height and weight can also sync from Health Connect; manual values win.",
+                    color = Quiet, fontSize = 12.sp,
+                )
+            }
+        }
 
         item {
             SettingsCard("Appearance") {
@@ -176,6 +257,14 @@ fun SettingsScreen(
                         Pill(label, reminderHour == hour) { onReminderHour(hour) }
                     }
                 }
+                Text("Monthly measurement reminder", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Pill("Off", measureDay == 0) { onMeasureDay(0) }
+                    for (day in listOf(1, 15, 28)) {
+                        Pill("${day}th", measureDay == day) { onMeasureDay(day) }
+                    }
+                }
+                Text("Reminds at 9 AM to tape-measure your body.", color = Quiet, fontSize = 12.sp)
                 Text("Bedtime reminder", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Row(
                     Modifier.horizontalScroll(rememberScrollState()),
@@ -190,17 +279,48 @@ fun SettingsScreen(
         }
 
         item {
-            SettingsCard("Health · Whoop via NOOP") {
+            SettingsCard("Health Connect") {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Pill("Sync now", false, color = Good) { onSyncHealth() }
+                    Pill("Connect / Sync now", false, color = Good) { onSyncHealth() }
                     Pill("Auto-sync on open: ${if (autoSyncHealth) "On" else "Off"}", autoSyncHealth) {
                         onAutoSyncHealth(!autoSyncHealth)
                     }
                 }
                 if (healthMessage != null) Text(healthMessage, color = Quiet, fontSize = 12.sp)
                 Text(
-                    "Path: Whoop → NOOP (Share back to Health Connect on) → Health Connect → here. " +
+                    "Connect Health Connect to sync steps, sleep, pulse, weight, height, " +
+                        "body fat and workouts from any watch or app that writes there. " +
                         "Scores are computed in this app from the raw numbers.",
+                    color = Quiet, fontSize = 12.sp,
+                )
+            }
+        }
+
+        item {
+            SettingsCard("Backup") {
+                Text("Auto-backup locally", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Pill("On", autoBackup) { onAutoBackup(true) }
+                    Pill("Off", !autoBackup) { onAutoBackup(false) }
+                }
+                if (autoBackup) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Pill("Daily", autoBackupDays == 1) { onAutoBackupDays(1) }
+                        Pill("Weekly", autoBackupDays == 7) { onAutoBackupDays(7) }
+                    }
+                }
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Pill("Backup now (Downloads)", false, color = Good) { onBackupNow() }
+                    Pill("Restore local backup", false) { onRestoreLocal() }
+                }
+                if (backupMessage != null) Text(backupMessage, color = Quiet, fontSize = 12.sp)
+                Text(
+                    "Local backup file: Downloads/ChargeFit/chargefit-backup.json — " +
+                        "workout log, body measurements and profile. It stays on this phone " +
+                        "even if you uninstall the app.",
                     color = Quiet, fontSize = 12.sp,
                 )
             }
@@ -212,10 +332,10 @@ fun SettingsScreen(
                     Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Pill("Export backup", false) {
+                    Pill("Manual export / share", false) {
                         val send = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
-                            putExtra(Intent.EXTRA_SUBJECT, "ChargeFit workout log backup")
+                            putExtra(Intent.EXTRA_SUBJECT, "ChargeFit backup")
                             putExtra(Intent.EXTRA_TEXT, exportJson())
                         }
                         context.startActivity(Intent.createChooser(send, "Export workout log"))
@@ -237,7 +357,7 @@ fun SettingsScreen(
 
         item {
             SettingsCard("About") {
-                Text("ChargeFit v1.3.1", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text("ChargeFit v1.4", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Text(
                     "680 exercises in 3D, fully offline. Built from the open-source " +
                         "talktofit-3d-exercises project (MIT). Health scores are approximations, " +
@@ -257,5 +377,28 @@ private fun SettingsCard(title: String, content: @Composable () -> Unit) {
     ) {
         Text(title, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         content()
+    }
+}
+
+/** Profile photo from internal storage, or initials placeholder. */
+@Composable
+fun ProfileAvatar(context: Context, version: Int, sizeDp: Int) {
+    val bitmap = remember(version) {
+        val file = File(context.filesDir, "profile.jpg")
+        if (file.exists()) BitmapFactory.decodeFile(file.absolutePath) else null
+    }
+    if (bitmap != null) {
+        Image(
+            bitmap.asImageBitmap(), "Profile photo",
+            Modifier.size(sizeDp.dp).clip(CircleShape),
+            contentScale = ContentScale.Crop,
+        )
+    } else {
+        Box(
+            Modifier.size(sizeDp.dp).clip(CircleShape).background(BrandBrush),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("⚡", color = Page, fontSize = (sizeDp / 2).sp, fontWeight = FontWeight.ExtraBold)
+        }
     }
 }

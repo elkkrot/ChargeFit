@@ -110,10 +110,56 @@ private fun Example(library: ExerciseLibrary) {
     var bedtimeMinute by remember { mutableStateOf(settings.bedtimeMinute) }
     var autoSyncHealth by remember { mutableStateOf(settings.autoSyncHealth) }
     var reminderHour by remember { mutableStateOf(settings.reminderHour) }
+    val scope = rememberCoroutineScope()
+    val bodyStore = remember { BodyStore(context) }
+    var measurements by remember { mutableStateOf(bodyStore.load()) }
+    var manualSteps by remember { mutableStateOf(bodyStore.manualSteps) }
+    var profileName by remember { mutableStateOf(settings.profileName) }
+    var age by remember { mutableStateOf(settings.age) }
+    var sex by remember { mutableStateOf(settings.sex) }
+    var heightCm by remember { mutableStateOf(settings.heightCm) }
+    var stepsGoal by remember { mutableStateOf(settings.stepsGoal) }
+    var measureDay by remember { mutableStateOf(settings.measureDay) }
+    var autoBackup by remember { mutableStateOf(settings.autoBackup) }
+    var autoBackupDays by remember { mutableStateOf(settings.autoBackupDays) }
+    var backupMessage by remember { mutableStateOf<String?>(null) }
+    var photoVersion by remember { mutableStateOf(0) }
+
+    fun backupJson(): String = fullBackupJson(days, measurements, settings, workoutLog, bodyStore)
+    fun runAutoBackupIfDue() {
+        if (!settings.autoBackup) return
+        val last = settings.lastAutoBackup
+        val due = last.isBlank() || runCatching {
+            !LocalDate.parse(last).plusDays(settings.autoBackupDays.toLong()).isAfter(LocalDate.now())
+        }.getOrDefault(true)
+        if (!due) return
+        scope.launch(Dispatchers.IO) {
+            val message = writeLocalBackup(context, backupJson())
+            if (message.startsWith("Backed up")) {
+                settings.lastAutoBackup = LocalDate.now().toString()
+                backupMessage = "Auto-$message"
+            }
+        }
+    }
+    fun applyBackup(parsed: ParsedBackup, source: String) {
+        if (parsed.days.isEmpty() && parsed.measurements.isEmpty()) {
+            backupMessage = "That backup did not contain ChargeFit data."
+            return
+        }
+        days = days + parsed.days
+        workoutLog.save(days)
+        measurements = measurements + parsed.measurements
+        bodyStore.save(measurements)
+        if (parsed.age > 0) { age = parsed.age; settings.age = parsed.age }
+        if (parsed.sex.isNotBlank()) { sex = parsed.sex; settings.sex = parsed.sex }
+        if (parsed.heightCm > 0) { heightCm = parsed.heightCm; settings.heightCm = parsed.heightCm }
+        if (parsed.stepsGoal > 0) { stepsGoal = parsed.stepsGoal; settings.stepsGoal = parsed.stepsGoal }
+        backupMessage = "Restored ${parsed.days.size} workout days and " +
+            "${parsed.measurements.size} measurement entries from $source."
+    }
     val healthStore = remember { HealthStore(context) }
     var health by remember { mutableStateOf(healthStore.load()) }
     var healthMessage by remember { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
 
     fun doHealthSync() {
         scope.launch {
@@ -131,7 +177,7 @@ private fun Example(library: ExerciseLibrary) {
                         existing = (existing ?: DayEntry()).copy(bodyWeight = w)
                         updatedDays = updatedDays + (date to existing)
                     }
-                    // A real workout session from Whoop marks the day green,
+                    // A real workout session from Health Connect marks the day green,
                     // unless the user already marked it themselves.
                     if ((h.exerciseMinutes ?: 0) >= 10 && existing?.status == null) {
                         updatedDays = updatedDays +
@@ -142,8 +188,27 @@ private fun Example(library: ExerciseLibrary) {
                     days = updatedDays
                     workoutLog.save(updatedDays)
                 }
+                // Height fills the profile if empty; weight/body fat fill
+                // measurements for that date only where nothing manual exists.
+                val syncedHeight = fresh.values.mapNotNull { it.heightCm }.lastOrNull()
+                if (syncedHeight != null && settings.heightCm <= 0) {
+                    heightCm = syncedHeight
+                    settings.heightCm = syncedHeight
+                }
+                var updatedMeasurements = measurements
+                for ((date, h) in fresh) {
+                    val existing = updatedMeasurements[date] ?: emptyMap()
+                    var merged = existing
+                    if (h.weightKg != null && "weight" !in existing) merged = merged + ("weight" to h.weightKg)
+                    if (h.bodyFat != null && "bodyFat" !in existing) merged = merged + ("bodyFat" to h.bodyFat)
+                    if (merged != existing) updatedMeasurements = updatedMeasurements + (date to merged)
+                }
+                if (updatedMeasurements != measurements) {
+                    measurements = updatedMeasurements
+                    bodyStore.save(updatedMeasurements)
+                }
                 healthMessage = if (fresh.isEmpty()) {
-                    "Health Connect has no data yet. Check NOOP share-back is on, then sync NOOP first."
+                    "Health Connect has no data yet. Make sure your watch/app writes to Health Connect, then sync again."
                 } else {
                     "Synced ${fresh.size} days from Health Connect."
                 }
@@ -187,6 +252,8 @@ private fun Example(library: ExerciseLibrary) {
     LaunchedEffect(Unit) {
         scheduleChargeChecks(context, settings.chargedNotify)
         scheduleBedtime(context, settings.bedtimeMinute)
+        scheduleMeasureReminder(context, settings.measureDay)
+        runAutoBackupIfDue()
         if (settings.autoSyncHealth && healthConnectAvailable(context) &&
             grantedHealthPermissions(context).containsAll(HealthPermissions)
         ) {
@@ -201,17 +268,27 @@ private fun Example(library: ExerciseLibrary) {
                 try {
                     val text = context.contentResolver.openInputStream(uri)
                         ?.bufferedReader()?.readText() ?: ""
-                    val imported = workoutLog.parseJson(text)
-                    if (imported.isNotEmpty()) {
-                        val merged = days + imported
-                        days = merged
-                        workoutLog.save(merged)
-                        healthMessage = "Imported ${imported.size} days from backup."
-                    } else {
-                        healthMessage = "That file did not contain a workout log."
+                    applyBackup(parseBackup(text, workoutLog, bodyStore), "imported file")
+                } catch (e: Exception) {
+                    backupMessage = "Import failed: ${e.message ?: e.javaClass.simpleName}"
+                }
+            }
+        }
+    }
+
+    val photoLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch(Dispatchers.IO) {
+                try {
+                    val bytes = context.contentResolver.openInputStream(uri)?.readBytes()
+                    if (bytes != null && bytes.isNotEmpty()) {
+                        java.io.File(context.filesDir, "profile.jpg").writeBytes(bytes)
+                        photoVersion++
                     }
                 } catch (e: Exception) {
-                    healthMessage = "Import failed: ${e.message ?: e.javaClass.simpleName}"
+                    backupMessage = "Photo failed: ${e.message ?: e.javaClass.simpleName}"
                 }
             }
         }
@@ -340,7 +417,26 @@ private fun Example(library: ExerciseLibrary) {
                         }
                     },
                 )
-                tab == 3 -> ProgressScreen(exercises = exercises, days = days, health = health, healthMessage = healthMessage, onSyncHealth = ::requestHealthSync)
+                tab == 3 -> ProgressScreen(
+                    exercises = exercises, days = days, health = health,
+                    healthMessage = healthMessage, onSyncHealth = ::requestHealthSync,
+                    measurements = measurements,
+                    onSaveMeasurements = { values ->
+                        val today = LocalDate.now().toString()
+                        measurements = measurements + (today to ((measurements[today] ?: emptyMap()) + values))
+                        bodyStore.save(measurements)
+                        values["weight"]?.let { w ->
+                            updateDay(LocalDate.now()) { it.copy(bodyWeight = w) }
+                        }
+                        runAutoBackupIfDue()
+                    },
+                    manualSteps = manualSteps,
+                    onManualSteps = { steps ->
+                        manualSteps = manualSteps + (LocalDate.now().toString() to steps)
+                        bodyStore.manualSteps = manualSteps
+                    },
+                    stepsGoal = stepsGoal, age = age, sex = sex, heightCm = heightCm,
+                )
                 tab == 4 -> SettingsScreen(
                     dark = dark,
                     onDark = { dark = it; settings.dark = it },
@@ -376,8 +472,47 @@ private fun Example(library: ExerciseLibrary) {
                     onAutoSyncHealth = { autoSyncHealth = it; settings.autoSyncHealth = it },
                     onSyncHealth = ::requestHealthSync,
                     healthMessage = healthMessage,
-                    exportJson = { workoutLog.toJson(days) },
+                    exportJson = { backupJson() },
                     onImport = { importLauncher.launch(arrayOf("*/*")) },
+                    profileName = profileName, age = age, sex = sex,
+                    heightCm = heightCm, stepsGoal = stepsGoal,
+                    onProfile = { name, newAge, newSex, newHeight, newGoal ->
+                        profileName = name; settings.profileName = name
+                        age = newAge; settings.age = newAge
+                        sex = newSex; settings.sex = newSex
+                        heightCm = newHeight; settings.heightCm = newHeight
+                        stepsGoal = newGoal; settings.stepsGoal = newGoal
+                    },
+                    photoVersion = photoVersion,
+                    onPickPhoto = { photoLauncher.launch(arrayOf("image/*")) },
+                    measureDay = measureDay,
+                    onMeasureDay = {
+                        measureDay = it; settings.measureDay = it
+                        scheduleMeasureReminder(context, it)
+                    },
+                    autoBackup = autoBackup,
+                    onAutoBackup = { autoBackup = it; settings.autoBackup = it; runAutoBackupIfDue() },
+                    autoBackupDays = autoBackupDays,
+                    onAutoBackupDays = { autoBackupDays = it; settings.autoBackupDays = it },
+                    onBackupNow = {
+                        scope.launch(Dispatchers.IO) {
+                            backupMessage = writeLocalBackup(context, backupJson())
+                            if (backupMessage?.startsWith("Backed up") == true) {
+                                settings.lastAutoBackup = LocalDate.now().toString()
+                            }
+                        }
+                    },
+                    onRestoreLocal = {
+                        scope.launch(Dispatchers.IO) {
+                            val raw = readLocalBackup(context)
+                            if (raw == null) {
+                                backupMessage = "No local backup found in Downloads/ChargeFit."
+                            } else {
+                                applyBackup(parseBackup(raw, workoutLog, bodyStore), "local backup")
+                            }
+                        }
+                    },
+                    backupMessage = backupMessage,
                     onClearLog = {
                         days = emptyMap()
                         workoutLog.save(emptyMap())
@@ -397,7 +532,18 @@ private fun Example(library: ExerciseLibrary) {
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    ScreenTitle("ChargeFit")
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        ProfileAvatar(context, photoVersion, 52)
+                                        Column {
+                                            ScreenTitle("ChargeFit")
+                                            if (profileName.isNotBlank()) {
+                                                Text(profileName, color = Quiet, fontSize = 13.sp)
+                                            }
+                                        }
+                                    }
                                     Pill(if (dark) "☀ Light" else "☾ Dark", false) {
                                         dark = !dark
                                         settings.dark = dark

@@ -42,6 +42,14 @@ fun ProgressScreen(
     health: Map<String, HealthDay> = emptyMap(),
     healthMessage: String? = null,
     onSyncHealth: () -> Unit = {},
+    measurements: Map<String, Map<String, Double>> = emptyMap(),
+    onSaveMeasurements: (Map<String, Double>) -> Unit = {},
+    manualSteps: Map<String, Long> = emptyMap(),
+    onManualSteps: (Long) -> Unit = {},
+    stepsGoal: Int = 8000,
+    age: Int = 0,
+    sex: String = "",
+    heightCm: Double = 0.0,
 ) {
     val byId = remember(exercises) { exercises.associateBy { it.id } }
     val today = LocalDate.now()
@@ -126,7 +134,7 @@ fun ProgressScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("Health · Whoop via NOOP", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text("Health Connect", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         Text("Pulse, charge, rest and energy from Health Connect.", color = Quiet, fontSize = 12.sp)
                     }
                     Pill("Sync", false, color = Good) { onSyncHealth() }
@@ -135,8 +143,9 @@ fun ProgressScreen(
                 val latest = health.values.maxByOrNull { it.date }
                 if (latest == null) {
                     Text(
-                        "No health data yet. In NOOP, turn on Share back to Health Connect " +
-                            "and grant its write permissions, then tap Sync here and allow reading.",
+                        "No health data yet. Connect Health Connect: tap Sync and allow " +
+                            "reading. Any watch or app that writes to Health Connect works — " +
+                            "steps, sleep, pulse, weight, height and more.",
                         color = Quiet, fontSize = 13.sp,
                     )
                 } else {
@@ -202,6 +211,8 @@ fun ProgressScreen(
                 }
             }
         }
+        item { StepsCard(health, manualSteps, stepsGoal, onManualSteps) }
+        item { BodyCard(measurements, age, sex, heightCm, onSaveMeasurements) }
         item {
             Column(Modifier.fillMaxWidth().card().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Volume trend", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -313,7 +324,7 @@ private fun StatCard(value: String, label: String, modifier: Modifier = Modifier
 }
 
 @Composable
-private fun BarChart(values: List<Double>) {
+fun BarChart(values: List<Double>) {
     val brand = Brand
     Canvas(Modifier.fillMaxWidth().height(110.dp)) {
         if (values.isEmpty()) return@Canvas
