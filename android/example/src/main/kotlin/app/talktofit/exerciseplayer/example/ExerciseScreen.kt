@@ -19,6 +19,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -29,6 +30,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -38,9 +41,18 @@ import app.talktofit.exerciseplayer.ExerciseLibrary
 import app.talktofit.exerciseplayer.ExercisePlayer
 import app.talktofit.exerciseplayer.ExerciseSex
 import app.talktofit.exerciseplayer.ExerciseTheme
+import kotlinx.coroutines.delay
 
 @Composable
-fun ExerciseScreen(exercise: Exercise, library: ExerciseLibrary, onPrevious: () -> Unit, onNext: () -> Unit) {
+fun ExerciseScreen(
+    exercise: Exercise,
+    library: ExerciseLibrary,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    inToday: Boolean = false,
+    dark: Boolean = true,
+    onToggleToday: () -> Unit = {},
+) {
     var sex by remember { mutableStateOf(ExerciseSex.MALE) }
     var playing by remember { mutableStateOf(true) }
     var speed by remember { mutableFloatStateOf(1f) }
@@ -50,6 +62,15 @@ fun ExerciseScreen(exercise: Exercise, library: ExerciseLibrary, onPrevious: () 
     var mistake by remember(exercise) { mutableStateOf<Exercise.Mistake?>(null) }
     var wrong by remember(exercise) { mutableStateOf(true) }
     var error by remember(exercise) { mutableStateOf<String?>(null) }
+    var restLeft by remember { mutableIntStateOf(0) }
+    val haptics = LocalHapticFeedback.current
+    LaunchedEffect(restLeft) {
+        if (restLeft > 0) {
+            delay(1000)
+            restLeft -= 1
+            if (restLeft == 0) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
+    }
 
     /** The mistake first, then the good form, then the whole body again. */
     fun pick(item: Exercise.Mistake) {
@@ -73,14 +94,14 @@ fun ExerciseScreen(exercise: Exercise, library: ExerciseLibrary, onPrevious: () 
         }
         Pills {
             exercise.muscles.forEachIndexed { i, item ->
-                Pill(item.name, muscle == i + 1, color = Accent) { muscle = if (muscle == i + 1) 0 else i + 1 }
+                Pill(item.name, muscle == i + 1, color = Brand) { muscle = if (muscle == i + 1) 0 else i + 1 }
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             ExercisePlayer(
                 exercise, library, Modifier.fillMaxSize(),
                 sex = sex, playing = playing, speed = speed, frame = goTo, mistake = mistake, wrong = wrong, muscle = muscle,
-                theme = ExerciseTheme.LIGHT,
+                theme = if (dark) ExerciseTheme.DARK else ExerciseTheme.LIGHT,
                 onMuscle = { muscle = it }, onFrame = { frame = it }, onError = { error = it.message ?: "$it" },
             )
             // The floor ends softly above the buttons.
@@ -110,6 +131,28 @@ fun ExerciseScreen(exercise: Exercise, library: ExerciseLibrary, onPrevious: () 
                 goTo = it
             }
             Pill(if (speed == 1f) "1×" else "0.5×", false, label = "Speed") { speed = if (speed == 1f) 0.5f else 1f }
+        }
+        Row(
+            Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp).fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (restLeft > 0) {
+                Pill(
+                    "Rest ${restLeft / 60}:${(restLeft % 60).toString().padStart(2, '0')} ✕",
+                    true, color = RestBlue, label = "Cancel rest timer",
+                ) { restLeft = 0 }
+            } else {
+                for (seconds in listOf(60, 90, 120)) {
+                    Pill("${seconds}s", false, label = "Rest $seconds seconds") { restLeft = seconds }
+                }
+            }
+            Pill(
+                if (inToday) "✓ In today" else "+ Add to today",
+                inToday,
+                color = Good,
+                onClick = onToggleToday,
+            )
         }
     }
 }

@@ -1,3 +1,54 @@
+# ChargeFit
+
+**Train when your body is charged.** ChargeFit is an Android fitness app with 680 exercises
+animated in 3D on male and female bodies, a workout calendar, training plans, progress
+tracking, and health sync from a Whoop strap via the NOOP app and Health Connect.
+
+![ChargeFit](https://img.shields.io/badge/Android-12%2B-3DDC84) ![Offline](https://img.shields.io/badge/works-offline-blue)
+
+## Features
+
+- **680 exercises in 3D** — rotate the body, isolate muscles, compare common mistakes vs good form
+- **Muscle categories** — 22 muscles, primary vs also-works-it, equipment filter, favourites, recently viewed
+- **Workout calendar** — green done / red not done / blue rest, sets-reps-weight logging, notes, body weight
+- **Plans** — Push, Pull, Legs, Upper, Lower, Full Body, Home/Bodyweight; add a plan to today in one tap
+- **Progress** — PRs, volume trend, top-weight charts, muscle heatmap, body-weight chart
+- **Health sync (Whoop via NOOP)** — pulse, resting HR, HRV, sleep, SpO2, steps, VO2 max and calories
+  read from Health Connect; Charge / Rest / Effort scores computed on-device against your own baselines
+- **Body-charged notification** — when your charge reaches your chosen level, ChargeFit tells you
+  it is time to train, with a suggested plan
+- **Premium UI** — dark/light themes, accent colours, changeable app icon, kg/lb, week-start setting
+- **Fully offline** — all exercise data bundled, workout log and health snapshot stay on the phone;
+  export/import backup as JSON
+
+## Health sync setup
+
+1. In the [NOOP app](https://github.com/ryanbr/noop), turn on **Share back to Health Connect**
+   and grant its write permissions.
+2. In ChargeFit, open **Progress → Sync** and allow the Health Connect read permissions
+   (including background access for the body-charged notification).
+
+Scores are approximations computed from raw Health Connect numbers, not medical readings,
+and not Whoop's or NOOP's own scores.
+
+## Build
+
+Android 12+ (minSdk 31), OpenGL ES 3. The exercise data (~300 MB) is bundled as assets,
+so the APK is about 320 MB.
+
+```bash
+cd android
+./gradlew :example:assembleDebug
+```
+
+## Credits and licence
+
+ChargeFit is built on [talktofit-3d-exercises](https://github.com/cihataykas/talktofit-3d-exercises)
+by Mustafa Cihat Aykaş — the 3D exercise player, rigs, skins and exercise data are that project's
+work. MIT licensed; see [LICENSE](LICENSE). The original project documentation follows below.
+
+---
+
 <div align="center">
 
 <img src="docs/images/logo.png" alt="TalktoFit" width="260" />
