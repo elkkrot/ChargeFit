@@ -41,6 +41,24 @@ cd android
 ./gradlew :example:assembleDebug
 ```
 
+## Reviews & feedback
+
+Tried ChargeFit? We want your review. Tell us what you think, what changes you need,
+which features to add, and any bugs you find — open an
+[issue](https://github.com/elkkrot/ChargeFit/issues) with your review, feature request
+or bug report. Every suggestion is read.
+
+## Support / Donate
+
+ChargeFit is free and open source. If it helps your training, you can support
+development with a crypto donation:
+
+- **Bitcoin (BTC):** `bc1qertr7edv2kd3gjwnh55mlf0mca5ewrczxpnfym`
+- **Ethereum (ETH):** `0x284b0C285EB083EBdb7078a6Be5A8458428370a0`
+
+Please double-check the address and network before sending — crypto sent to a wrong
+address or network cannot be recovered. Thank you for supporting ChargeFit.
+
 ## Credits and licence
 
 ChargeFit is built on [talktofit-3d-exercises](https://github.com/cihataykas/talktofit-3d-exercises)
