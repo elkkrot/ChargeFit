@@ -19,12 +19,15 @@ fun fullBackupJson(
     settings: AppSettings,
     workoutLog: WorkoutLog,
     bodyStore: BodyStore,
+    foodDays: Map<String, FoodDay> = emptyMap(),
+    foodStore: FoodStore? = null,
 ): String {
     val root = JSONObject()
     root.put("app", "ChargeFit")
     root.put("backupVersion", 2)
     root.put("days", JSONObject(workoutLog.toJson(days)))
     root.put("measurements", JSONObject(bodyStore.toJson(measurements)))
+    if (foodStore != null) root.put("food", JSONObject(foodStore.toJson(foodDays)))
     root.put(
         "profile",
         JSONObject()
@@ -43,10 +46,16 @@ data class ParsedBackup(
     val sex: String = "",
     val heightCm: Double = 0.0,
     val stepsGoal: Int = 0,
+    val foodDays: Map<String, FoodDay> = emptyMap(),
 )
 
 /** Parse a full backup, or an old v1 workout-log-only backup. */
-fun parseBackup(raw: String, workoutLog: WorkoutLog, bodyStore: BodyStore): ParsedBackup {
+fun parseBackup(
+    raw: String,
+    workoutLog: WorkoutLog,
+    bodyStore: BodyStore,
+    foodStore: FoodStore? = null,
+): ParsedBackup {
     return try {
         val root = JSONObject(raw)
         if (root.has("days")) {
@@ -59,6 +68,8 @@ fun parseBackup(raw: String, workoutLog: WorkoutLog, bodyStore: BodyStore): Pars
                 sex = profile?.optString("sex") ?: "",
                 heightCm = profile?.optDouble("heightCm", 0.0) ?: 0.0,
                 stepsGoal = profile?.optInt("stepsGoal") ?: 0,
+                foodDays = root.optJSONObject("food")
+                    ?.let { foodStore?.parse(it.toString()) } ?: emptyMap(),
             )
         } else {
             ParsedBackup(days = workoutLog.parseJson(raw), measurements = emptyMap())

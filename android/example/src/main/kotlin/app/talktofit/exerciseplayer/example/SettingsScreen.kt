@@ -98,6 +98,12 @@ fun SettingsScreen(
     onBackupNow: () -> Unit = {},
     onRestoreLocal: () -> Unit = {},
     backupMessage: String? = null,
+    geminiKey: String = "",
+    geminiModel: String = "gemini-3.5-flash-lite",
+    calorieGoalOverride: Int = 0,
+    calorieAdjust: Int = 0,
+    activityFactor: Double = 1.55,
+    onFoodSettings: (String, String, Int, Int, Double) -> Unit = { _, _, _, _, _ -> },
 ) {
     val context = LocalContext.current
     var confirmClear by remember { mutableStateOf(false) }
@@ -297,6 +303,63 @@ fun SettingsScreen(
         }
 
         item {
+            SettingsCard("Food AI · calorie goal") {
+                var keyInput by remember(geminiKey) { mutableStateOf(geminiKey) }
+                var modelInput by remember(geminiModel) { mutableStateOf(geminiModel) }
+                var goalInput by remember(calorieGoalOverride) {
+                    mutableStateOf(if (calorieGoalOverride > 0) "$calorieGoalOverride" else "")
+                }
+                Text(
+                    "AI food estimates use your own free Gemini key " +
+                        "(aistudio.google.com/apikey). It stays on this phone and " +
+                        "requests go directly to Google.",
+                    color = Quiet, fontSize = 12.sp,
+                )
+                Text("Gemini API key", color = Quiet, fontSize = 12.sp)
+                BasicTextField(
+                    keyInput, { keyInput = it }, Modifier.fillMaxWidth(),
+                    textStyle = Body, singleLine = true, cursorBrush = SolidColor(Brand),
+                    decorationBox = { field ->
+                        Box(Modifier.card(PanelSoft).padding(horizontal = 14.dp, vertical = 11.dp)) {
+                            if (keyInput.isEmpty()) Text("Paste API key", color = Quiet, fontSize = 15.sp)
+                            field()
+                        }
+                    },
+                )
+                NumberField("Model", modelInput) { modelInput = it }
+                Text("Goal", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Pill("Lose −500", calorieAdjust == -500) {
+                        onFoodSettings(keyInput, modelInput, goalInput.toIntOrNull() ?: 0, -500, activityFactor)
+                    }
+                    Pill("Maintain", calorieAdjust == 0) {
+                        onFoodSettings(keyInput, modelInput, goalInput.toIntOrNull() ?: 0, 0, activityFactor)
+                    }
+                    Pill("Gain +300", calorieAdjust == 300) {
+                        onFoodSettings(keyInput, modelInput, goalInput.toIntOrNull() ?: 0, 300, activityFactor)
+                    }
+                }
+                Text("Activity", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Pill("Light", activityFactor == 1.375) {
+                        onFoodSettings(keyInput, modelInput, goalInput.toIntOrNull() ?: 0, calorieAdjust, 1.375)
+                    }
+                    Pill("Active", activityFactor == 1.55) {
+                        onFoodSettings(keyInput, modelInput, goalInput.toIntOrNull() ?: 0, calorieAdjust, 1.55)
+                    }
+                    Pill("Athlete", activityFactor == 1.725) {
+                        onFoodSettings(keyInput, modelInput, goalInput.toIntOrNull() ?: 0, calorieAdjust, 1.725)
+                    }
+                }
+                NumberField("Calorie goal override (blank = auto from profile)", goalInput) { goalInput = it }
+                Pill("Save food settings", true, color = Good) {
+                    onFoodSettings(keyInput.trim(), modelInput.trim(),
+                        goalInput.toIntOrNull() ?: 0, calorieAdjust, activityFactor)
+                }
+            }
+        }
+
+        item {
             SettingsCard("Backup") {
                 Text("Auto-backup locally", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -357,10 +420,11 @@ fun SettingsScreen(
 
         item {
             SettingsCard("About") {
-                Text("ChargeFit v1.5", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text("ChargeFit v1.6", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Text(
                     "680 exercises in 3D, fully offline. Built from the open-source " +
-                        "talktofit-3d-exercises project (MIT). Health scores are approximations, " +
+                        "talktofit-3d-exercises project (MIT); food diary inspired by Fud AI (MIT). " +
+                        "Health and nutrition numbers are approximations, " +
                         "not medical readings.",
                     color = Quiet, fontSize = 12.sp,
                 )

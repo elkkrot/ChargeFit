@@ -6,13 +6,13 @@ tracking, and health sync from a Health Connect sync (any watch/app).
 
 ![ChargeFit](https://img.shields.io/badge/Android-12%2B-3DDC84) ![Offline](https://img.shields.io/badge/works-offline-blue)
 
-New in v1.5: plan select/deselect for today. v1.4: profile with photo, generic Health Connect (steps, sleep, pulse,
+New in v1.6: Food tab — calorie diary inspired by Fud AI (MIT): AI text/photo estimates with your own Gemini key, Indian foods quick-add, macros, water, calorie goal from profile. v1.5: plan select/deselect. v1.4: profile with photo, generic Health Connect (steps, sleep, pulse,
 weight, height, body fat), monthly body measurements with reminder, manual steps,
 and manual + auto local backup to Downloads/ChargeFit.
 
 ## Download
 
-**[⬇ Download ChargeFit APK (v1.5, ~320 MB)](https://github.com/elkkrot/ChargeFit/releases/latest/download/ChargeFit.v1.5.APK)**
+**[⬇ Download ChargeFit APK (v1.6, ~320 MB)](https://github.com/elkkrot/ChargeFit/releases/latest/download/ChargeFit.v1.6.APK)**
 
 Android 12 or newer. Download on Wi-Fi, allow installs from your browser/files app,
 then open the APK. Fully offline after install. All versions:
@@ -72,6 +72,8 @@ Please double-check the address and network before sending — crypto sent to a 
 address or network cannot be recovered. Thank you for supporting ChargeFit.
 
 ## Credits and licence
+
+Food diary inspired by [Fud AI](https://github.com/apoorvdarshan/fud-ai) (MIT).
 
 ChargeFit is built on [talktofit-3d-exercises](https://github.com/cihataykas/talktofit-3d-exercises)
 by Mustafa Cihat Aykaş — the 3D exercise player, rigs, skins and exercise data are that project's

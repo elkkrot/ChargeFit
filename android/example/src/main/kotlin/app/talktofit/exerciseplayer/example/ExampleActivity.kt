@@ -124,8 +124,15 @@ private fun Example(library: ExerciseLibrary) {
     var autoBackupDays by remember { mutableStateOf(settings.autoBackupDays) }
     var backupMessage by remember { mutableStateOf<String?>(null) }
     var photoVersion by remember { mutableStateOf(0) }
+    val foodStore = remember { FoodStore(context) }
+    var foodDays by remember { mutableStateOf(foodStore.load()) }
+    var geminiKey by remember { mutableStateOf(settings.geminiKey) }
+    var geminiModel by remember { mutableStateOf(settings.geminiModel) }
+    var calorieGoalOverride by remember { mutableStateOf(settings.calorieGoalOverride) }
+    var calorieAdjust by remember { mutableStateOf(settings.calorieAdjust) }
+    var activityFactor by remember { mutableStateOf(settings.activityFactor) }
 
-    fun backupJson(): String = fullBackupJson(days, measurements, settings, workoutLog, bodyStore)
+    fun backupJson(): String = fullBackupJson(days, measurements, settings, workoutLog, bodyStore, foodDays, foodStore)
     fun runAutoBackupIfDue() {
         if (!settings.autoBackup) return
         val last = settings.lastAutoBackup
@@ -154,8 +161,13 @@ private fun Example(library: ExerciseLibrary) {
         if (parsed.sex.isNotBlank()) { sex = parsed.sex; settings.sex = parsed.sex }
         if (parsed.heightCm > 0) { heightCm = parsed.heightCm; settings.heightCm = parsed.heightCm }
         if (parsed.stepsGoal > 0) { stepsGoal = parsed.stepsGoal; settings.stepsGoal = parsed.stepsGoal }
-        backupMessage = "Restored ${parsed.days.size} workout days and " +
-            "${parsed.measurements.size} measurement entries from $source."
+        if (parsed.foodDays.isNotEmpty()) {
+            foodDays = foodDays + parsed.foodDays
+            foodStore.save(foodDays)
+        }
+        backupMessage = "Restored ${parsed.days.size} workout days, " +
+            "${parsed.measurements.size} measurement entries and " +
+            "${parsed.foodDays.size} food days from $source."
     }
     val healthStore = remember { HealthStore(context) }
     var health by remember { mutableStateOf(healthStore.load()) }
@@ -268,7 +280,7 @@ private fun Example(library: ExerciseLibrary) {
                 try {
                     val text = context.contentResolver.openInputStream(uri)
                         ?.bufferedReader()?.readText() ?: ""
-                    applyBackup(parseBackup(text, workoutLog, bodyStore), "imported file")
+                    applyBackup(parseBackup(text, workoutLog, bodyStore, foodStore), "imported file")
                 } catch (e: Exception) {
                     backupMessage = "Import failed: ${e.message ?: e.javaClass.simpleName}"
                 }
@@ -292,6 +304,14 @@ private fun Example(library: ExerciseLibrary) {
                 }
             }
         }
+    }
+
+    var foodPhotoCallback by remember { mutableStateOf<((android.net.Uri?) -> Unit)?>(null) }
+    val foodPhotoLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        foodPhotoCallback?.invoke(uri)
+        foodPhotoCallback = null
     }
 
     val exercises by produceState(emptyList<Exercise>()) {
@@ -424,7 +444,25 @@ private fun Example(library: ExerciseLibrary) {
                         }
                     },
                 )
-                tab == 3 -> ProgressScreen(
+                tab == 3 -> FoodScreen(
+                    foodDays = foodDays,
+                    goalKcal = calorieGoal(
+                        settings,
+                        measurements.entries.maxByOrNull { it.key }?.value?.get("weight")
+                            ?: health.values.mapNotNull { it.weightKg }.lastOrNull(),
+                    ),
+                    geminiKey = geminiKey,
+                    geminiModel = geminiModel,
+                    onChange = { date, day ->
+                        foodDays = foodDays + (date to day)
+                        foodStore.save(foodDays)
+                    },
+                    onPickPhoto = { callback ->
+                        foodPhotoCallback = callback
+                        foodPhotoLauncher.launch(arrayOf("image/*"))
+                    },
+                )
+                tab == 4 -> ProgressScreen(
                     exercises = exercises, days = days, health = health,
                     healthMessage = healthMessage, onSyncHealth = ::requestHealthSync,
                     measurements = measurements,
@@ -444,7 +482,7 @@ private fun Example(library: ExerciseLibrary) {
                     },
                     stepsGoal = stepsGoal, age = age, sex = sex, heightCm = heightCm,
                 )
-                tab == 4 -> SettingsScreen(
+                tab == 5 -> SettingsScreen(
                     dark = dark,
                     onDark = { dark = it; settings.dark = it },
                     accent = accent,
@@ -515,11 +553,21 @@ private fun Example(library: ExerciseLibrary) {
                             if (raw == null) {
                                 backupMessage = "No local backup found in Downloads/ChargeFit."
                             } else {
-                                applyBackup(parseBackup(raw, workoutLog, bodyStore), "local backup")
+                                applyBackup(parseBackup(raw, workoutLog, bodyStore, foodStore), "local backup")
                             }
                         }
                     },
                     backupMessage = backupMessage,
+                    geminiKey = geminiKey, geminiModel = geminiModel,
+                    calorieGoalOverride = calorieGoalOverride,
+                    calorieAdjust = calorieAdjust, activityFactor = activityFactor,
+                    onFoodSettings = { key, model, goal, adjust, activity ->
+                        geminiKey = key; settings.geminiKey = key
+                        geminiModel = model; settings.geminiModel = model
+                        calorieGoalOverride = goal; settings.calorieGoalOverride = goal
+                        calorieAdjust = adjust; settings.calorieAdjust = adjust
+                        activityFactor = activity; settings.activityFactor = activity
+                    },
                     onClearLog = {
                         days = emptyMap()
                         workoutLog.save(emptyMap())
@@ -643,7 +691,7 @@ private fun Example(library: ExerciseLibrary) {
 
 @Composable
 private fun BottomNav(tab: Int, modifier: Modifier = Modifier, onTab: (Int) -> Unit) {
-    val labels = listOf("Exercises", "Calendar", "Plans", "Progress", "Settings")
+    val labels = listOf("Exercises", "Calendar", "Plans", "Food", "Progress", "Settings")
     Row(
         modifier.safeDrawingPadding().padding(horizontal = 20.dp, vertical = 12.dp)
             .fillMaxWidth().card(Panel).padding(6.dp),
@@ -661,7 +709,7 @@ private fun BottomNav(tab: Int, modifier: Modifier = Modifier, onTab: (Int) -> U
                 Text(
                     label,
                     color = if (active) Page else Quiet,
-                    fontSize = 12.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                 )

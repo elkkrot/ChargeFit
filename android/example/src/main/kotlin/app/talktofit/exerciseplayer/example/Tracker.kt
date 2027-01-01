@@ -209,6 +209,28 @@ class AppSettings(context: Context) {
         get() = prefs.getInt("autoBackupDays", 1)
         set(value) = prefs.edit().putInt("autoBackupDays", value).apply()
 
+    var geminiKey: String
+        get() = prefs.getString("geminiKey", "") ?: ""
+        set(value) = prefs.edit().putString("geminiKey", value).apply()
+
+    var geminiModel: String
+        get() = prefs.getString("geminiModel", "gemini-3.5-flash-lite") ?: "gemini-3.5-flash-lite"
+        set(value) = prefs.edit().putString("geminiModel", value).apply()
+
+    /** 0 = compute from profile. */
+    var calorieGoalOverride: Int
+        get() = prefs.getInt("calorieGoalOverride", 0)
+        set(value) = prefs.edit().putInt("calorieGoalOverride", value).apply()
+
+    /** -500 lose, 0 maintain, +300 gain. */
+    var calorieAdjust: Int
+        get() = prefs.getInt("calorieAdjust", 0)
+        set(value) = prefs.edit().putInt("calorieAdjust", value).apply()
+
+    var activityFactor: Double
+        get() = prefs.getFloat("activityFactor", 1.55f).toDouble()
+        set(value) = prefs.edit().putFloat("activityFactor", value.toFloat()).apply()
+
     var lastAutoBackup: String
         get() = prefs.getString("lastAutoBackup", "") ?: ""
         set(value) = prefs.edit().putString("lastAutoBackup", value).apply()
